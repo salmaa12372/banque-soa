@@ -1,0 +1,452 @@
+{
+ "info": {
+  "name": "Banque en ligne",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "Creer compte A",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/compte-service/api/comptes",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"titulaire\": \"Ali\", \"email\": \"ali@mail.tn\", \"solde\": 20000}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.collectionVariables.set(\"a\", pm.response.json().data.id);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Creer compte B",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/compte-service/api/comptes",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"titulaire\": \"Sarra\", \"email\": \"sarra@mail.tn\", \"solde\": 0}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.collectionVariables.set(\"b\", pm.response.json().data.id);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Liste comptes",
+   "request": {
+    "method": "GET",
+    "url": "http://localhost:8081/compte-service/api/comptes",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Modifier compte A",
+   "request": {
+    "method": "PUT",
+    "url": "http://localhost:8081/compte-service/api/comptes/{{a}}",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"titulaire\": \"Ali B\", \"email\": \"ali@mail.tn\"}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Compte inexistant",
+   "request": {
+    "method": "GET",
+    "url": "http://localhost:8081/compte-service/api/comptes/999999",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Compte invalide",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/compte-service/api/comptes",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"titulaire\": \"\"}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Virement interne",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/virement-service/api/virements",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"compteSource\": \"{{a}}\", \"banque\": \"LOCALE\", \"destinataire\": \"{{b}}\", \"montant\": 100}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.test(\"CONFIRME\", function () { pm.expect(pm.response.json().data.statut).to.eql(\"CONFIRME\"); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Virement externe",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/virement-service/api/virements",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"compteSource\": \"{{a}}\", \"banque\": \"BIAT\", \"destinataire\": \"12345678901234567890\", \"montant\": 200}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.test(\"CONFIRME\", function () { pm.expect(pm.response.json().data.statut).to.eql(\"CONFIRME\"); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Solde insuffisant",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/virement-service/api/virements",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"compteSource\": \"{{a}}\", \"banque\": \"LOCALE\", \"destinataire\": \"{{b}}\", \"montant\": 999999}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.test(\"REJETE\", function () { pm.expect(pm.response.json().data.statut).to.eql(\"REJETE\"); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "RIB invalide (Fault)",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/virement-service/api/virements",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"compteSource\": \"{{a}}\", \"banque\": \"BIAT\", \"destinataire\": \"123\", \"montant\": 50}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.test(\"ANNULE\", function () { pm.expect(pm.response.json().data.statut).to.eql(\"ANNULE\"); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Plafond depasse (Fault)",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/virement-service/api/virements",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"compteSource\": \"{{a}}\", \"banque\": \"BIAT\", \"destinataire\": \"12345678901234567890\", \"montant\": 15000}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.test(\"ANNULE\", function () { pm.expect(pm.response.json().data.statut).to.eql(\"ANNULE\"); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Destinataire inexistant",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/virement-service/api/virements",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"compteSource\": \"{{a}}\", \"banque\": \"LOCALE\", \"destinataire\": \"999999\", \"montant\": 50}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.test(\"ANNULE\", function () { pm.expect(pm.response.json().data.statut).to.eql(\"ANNULE\"); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Historique virements",
+   "request": {
+    "method": "GET",
+    "url": "http://localhost:8081/virement-service/api/virements?compteId={{a}}",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Operations compte A",
+   "request": {
+    "method": "GET",
+    "url": "http://localhost:8081/compte-service/api/comptes/{{a}}/operations",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Alertes",
+   "request": {
+    "method": "GET",
+    "url": "http://localhost:8081/alerte-service/api/alertes?compteId={{a}}",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Creer compte vide",
+   "request": {
+    "method": "POST",
+    "url": "http://localhost:8081/compte-service/api/comptes",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"titulaire\": \"Test\", \"email\": \"t@mail.tn\"}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+       "pm.collectionVariables.set(\"vide\", pm.response.json().data.id);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Supprimer compte vide",
+   "request": {
+    "method": "DELETE",
+    "url": "http://localhost:8081/compte-service/api/comptes/{{vide}}",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,80 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Banque en ligne</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,750&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#edf2f1;--card:#fff;--ink:#102a2b;--mute:#5c7273;--line:#d5e0de;--deep:#0d3b3c;--gold:#f0b44c;--ok:#16784a;--no:#b83a32;--wait:#a46405}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0a1a1b;--card:#122829;--ink:#e7f1ef;--mute:#96afae;--line:#264344;--deep:#06292a;--ok:#5fd39a;--no:#ff8a80;--wait:#f0b44c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;display:grid;grid-template-columns:300px 1fr;min-height:100vh}
+h1,h2,.big{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0;line-height:1.1}h2{font-size:1.35rem;margin-bottom:14px}
+aside{background:var(--deep);color:#eef7f5;padding:26px 18px}aside h1{font-size:1.6rem;margin-bottom:24px}
+.acc{display:block;width:100%;text-align:left;background:none;color:inherit;border:1px solid #ffffff26;border-radius:12px;padding:12px 14px;margin-bottom:8px;font-weight:400}
+.acc b{display:block}.acc[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1d1703}
+main{padding:30px clamp(16px,4vw,52px);max-width:940px;width:100%}
+.big{font-size:clamp(2.6rem,7vw,4.4rem);font-weight:750;font-variant-numeric:tabular-nums}.mute{color:var(--mute)}
+section,details{margin-top:30px}form,.tx,.al{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end}
+label{font-weight:600;font-size:.9rem}input,select{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit}
+button{font:600 1rem Figtree,system-ui,sans-serif;background:var(--gold);color:#1d1703;border:0;border-radius:9px;padding:12px 16px;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}summary{cursor:pointer;font-weight:600;margin-bottom:10px}aside form{background:none;border:0;padding:0;grid-template-columns:1fr}
+.tx,.al{margin-bottom:12px}.tx.new{border:2px solid var(--gold)}.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.route{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0 4px;padding:0;list-style:none;font-size:.85rem}
+.route li{border-top:4px solid var(--line);padding-top:8px;position:relative;color:var(--mute)}
+.route li:before{content:'';position:absolute;top:-9px;left:0;width:14px;height:14px;border-radius:50%;background:var(--line)}
+.route .ok{border-color:var(--ok);color:var(--ink)}.route .ok:before{background:var(--ok)}.route .no{border-color:var(--no);color:var(--no)}.route .no:before{background:var(--no)}.route .wait{border-color:var(--wait);color:var(--wait)}.route .wait:before{background:var(--wait)}
+#msg{position:fixed;right:16px;bottom:16px;max-width:340px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px}#msg:empty{display:none}
+.al{display:flex;justify-content:space-between;gap:12px;align-items:center}
+@media(max-width:760px){body{display:block}}
+</style></head><body>
+<aside><h1>Banque en ligne</h1><div id="accs"></div>
+<details><summary>Ouvrir un compte</summary><form id="fc">
+<label>Titulaire<input name="titulaire" required></label><label>Email<input name="email" type="email" required></label>
+<label>Solde initial (TND)<input name="solde" type="number" min="0" step="0.001" value="0" required></label><button>Ouvrir le compte</button></form></details></aside>
+<main>
+<div class="mute" id="who">Choisissez un compte</div><div class="big" id="solde">—</div>
+<section><h2>Envoyer de l’argent</h2><form id="fv">
+<label>Banque<select name="banque"><option value="LOCALE">Cette banque</option><option>BIAT</option><option>STB</option><option>BH</option></select></label>
+<label>Destinataire<input name="destinataire" placeholder="N° de compte ou RIB (20 chiffres)" required></label>
+<label>Montant (TND)<input name="montant" type="number" min="0.001" step="0.001" required></label><button>Envoyer le virement</button></form></section>
+<section><h2>Virements envoyés</h2><div id="txs"></div></section>
+<section><h2>Alertes</h2><div id="als"></div></section></main>
+<div id="msg" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),C='/compte-service/api/comptes',V='/virement-service/api/virements',A='/alerte-service/api/alertes';
+let list=[],cur=null,last=null,timer;
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const tnd=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' TND';
+const say=t=>{$('#msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',6000)};
+const run=f=>f().catch(e=>say(e.message));
+async function api(url,method='GET',body){
+  const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok||!j) throw new Error(j?.msg||'Le service ne répond pas (erreur '+r.status+'). Vérifiez Tomcat.');
+  return j.data;
+}
+const LABEL={CONFIRME:'Confirmé',ANNULE:'Annulé et remboursé',REJETE:'Rejeté',EN_ATTENTE:'En attente',A_TRAITER_MANUELLEMENT:'À vérifier manuellement'};
+function route(t){
+  const debit=/debit/i.test(t.motif||'');
+  const c={CONFIRME:['ok','ok','ok'],REJETE:['no','',''],ANNULE:['ok','no','ok'],A_TRAITER_MANUELLEMENT:debit?['wait','','wait']:['ok','wait','wait']}[t.statut]||['wait','',''];
+  const n=['Débit',t.banque==='LOCALE'?'Crédit':'Compensation SOAP',t.statut==='ANNULE'?'Remboursement':'Résultat'];
+  return '<ol class="route">'+n.map((x,i)=>'<li class="'+c[i]+'">'+x+'</li>').join('')+'</ol>';
+}
+async function load(){
+  list=await api(C);
+  if(!list.some(a=>a.id===cur)) cur=list[0]?.id??null;
+  $('#accs').innerHTML=list.map(a=>'<button class="acc" data-id="'+a.id+'" aria-pressed="'+(a.id===cur)+'"><b>'+esc(a.titulaire)+'</b>Compte '+a.id+', '+tnd(a.solde)+'</button>').join('')||'<p>Aucun compte. Ouvrez-en un ci-dessous.</p>';
+  const a=list.find(x=>x.id===cur);
+  if(!a) return;
+  $('#who').textContent='Solde de '+a.titulaire+', compte '+a.id;$('#solde').textContent=tnd(a.solde);
+  const tx=await api(V+'?compteId='+cur);
+  tx.sort((x,y)=>(y.reference===last)-(x.reference===last));
+  $('#txs').innerHTML=tx.map(t=>'<article class="tx'+(t.reference===last?' new':'')+'"><div class="top"><div><b>'+tnd(t.montant)+'</b> vers '+esc(t.destinataire)+' ('+esc(t.banque==='LOCALE'?'cette banque':t.banque)+')</div><b>'+esc(LABEL[t.statut]||t.statut)+'</b></div>'+route(t)+'<small class="mute">'+esc(t.motif||'')+' Réf. '+esc(t.reference.slice(0,8))+'</small></article>').join('')||'<p class="mute">Aucun virement. Envoyez le premier avec le formulaire.</p>';
+  const al=await api(A+'?compteId='+cur);
+  $('#als').innerHTML=al.reverse().map(x=>'<div class="al"><span>'+esc(x.message)+'</span>'+(x.lue?'<span class="mute">Lue</span>':'<button data-lu="'+x.id+'">Marquer comme lue</button>')+'</div>').join('')||'<p class="mute">Aucune alerte.</p>';
+}
+$('#accs').onclick=e=>{const b=e.target.closest('[data-id]');if(b){cur=Number(b.dataset.id);run(load)}};
+$('#als').onclick=e=>{const id=e.target.dataset.lu;if(id)run(async()=>{await api(A+'/'+id+'/lue','PUT');await load()})};
+$('#fc').onsubmit=e=>{e.preventDefault();run(async()=>{const a=await api(C,'POST',Object.fromEntries(new FormData(e.target)));cur=a.id;e.target.reset();say('Compte ouvert');await load()})};
+$('#fv').onsubmit=e=>{e.preventDefault();if(!cur)return say('Choisissez d’abord un compte.');const b=e.submitter;b.disabled=true;run(async()=>{
+  const t=await api(V,'POST',{...Object.fromEntries(new FormData(e.target)),compteSource:cur});
+  last=t.reference;say('Virement : '+(LABEL[t.statut]||t.statut));e.target.reset();await load()}).finally(()=>b.disabled=false)};
+run(load);
+</script></body></html>
